@@ -1,0 +1,1064 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#0f3460">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="منصة الصيد">
+    <meta name="description" content="منصة إدارة قطاع الصيد البحري - ولاية عين تموشنت">
+    <meta name="mobile-web-app-capable" content="yes">
+
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="manifest.json">
+
+    <!-- Apple Touch Icons -->
+    <link rel="apple-touch-icon" href="icons/icon-192x192.png">
+    <link rel="apple-touch-icon" sizes="152x152" href="icons/icon-152x152.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-192x192.png">
+    <link rel="apple-touch-icon" sizes="167x167" href="icons/icon-152x152.png">
+
+    <!-- Splash Screens for iOS -->
+    <link rel="apple-touch-startup-image" href="icons/splash-640x1136.png" media="(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2)">
+    <link rel="apple-touch-startup-image" href="icons/splash-750x1334.png" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2)">
+    <link rel="apple-touch-startup-image" href="icons/splash-1242x2208.png" media="(device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3)">
+    <link rel="apple-touch-startup-image" href="icons/splash-1125x2436.png" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3)">
+
+    <title>منصة إدارة قطاع الصيد البحري - ولاية عين تموشنت</title>
+
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="css/style.css">
+
+    <!-- PWA Install Prompt Styles -->
+    <style>
+        .pwa-install-banner {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: linear-gradient(135deg, #0f3460, #e94560);
+            color: white;
+            padding: 16px 20px;
+            display: none;
+            align-items: center;
+            justify-content: space-between;
+            z-index: 9999;
+            box-shadow: 0 -4px 20px rgba(0,0,0,0.3);
+            animation: slideUp 0.3s ease;
+        }
+        .pwa-install-banner.show { display: flex; }
+        .pwa-install-banner .banner-content {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .pwa-install-banner .banner-icon {
+            width: 48px; height: 48px;
+            background: white; border-radius: 12px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 24px; color: #0f3460;
+        }
+        .pwa-install-banner .banner-text h4 { font-size: 16px; margin-bottom: 4px; }
+        .pwa-install-banner .banner-text p { font-size: 13px; opacity: 0.9; }
+        .pwa-install-banner .banner-actions { display: flex; gap: 8px; }
+        .pwa-install-banner button {
+            padding: 10px 20px; border: none; border-radius: 8px;
+            font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+        }
+        .pwa-install-banner .btn-install { background: white; color: #0f3460; }
+        .pwa-install-banner .btn-dismiss { background: rgba(255,255,255,0.2); color: white; }
+
+        @keyframes slideUp {
+            from { transform: translateY(100%); }
+            to { transform: translateY(0); }
+        }
+
+        /* Offline indicator */
+        .offline-indicator {
+            position: fixed;
+            top: 0; left: 0; right: 0;
+            background: #f59e0b; color: white;
+            text-align: center; padding: 8px;
+            font-size: 13px; font-weight: 500;
+            z-index: 9998; display: none;
+        }
+        .offline-indicator.show { display: block; }
+
+        /* Sync status */
+        .sync-status {
+            position: fixed;
+            bottom: 80px; left: 20px;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 12px 16px;
+            display: none;
+            align-items: center;
+            gap: 10px;
+            z-index: 9997;
+            box-shadow: var(--shadow-lg);
+            font-size: 13px;
+        }
+        .sync-status.show { display: flex; }
+        .sync-status i { color: var(--success-color); }
+        .sync-status.syncing i { animation: spin 1s linear infinite; color: var(--info-color); }
+        @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+    <!-- Offline Indicator -->
+    <div class="offline-indicator" id="offline-indicator">
+        <i class="fas fa-wifi-slash"></i> أنت في وضع عدم الاتصال - البيانات محفوظة محلياً
+    </div>
+
+    <!-- Sync Status -->
+    <div class="sync-status" id="sync-status">
+        <i class="fas fa-sync-alt"></i>
+        <span id="sync-text">جاري المزامنة...</span>
+    </div>
+
+    <!-- PWA Install Banner -->
+    <div class="pwa-install-banner" id="pwa-install-banner">
+        <div class="banner-content">
+            <div class="banner-icon"><i class="fas fa-ship"></i></div>
+            <div class="banner-text">
+                <h4>تثبيت منصة الصيد</h4>
+                <p>أضف التطبيق إلى شاشتك الرئيسية للوصول السريع</p>
+            </div>
+        </div>
+        <div class="banner-actions">
+            <button class="btn-install" onclick="installPWA()">تثبيت</button>
+            <button class="btn-dismiss" onclick="dismissInstallBanner()">لاحقاً</button>
+        </div>
+    </div>
+
+    <!-- Login Screen -->
+    <div id="login-screen" class="login-screen">
+        <div class="login-container">
+            <div class="login-logo"><i class="fas fa-ship"></i></div>
+            <h1>منصة إدارة قطاع الصيد البحري</h1>
+            <p class="login-subtitle">ولاية عين تموشنت - المديرية العامة للصيد البحري و تربية المائيات</p>
+
+            <form id="login-form" class="login-form">
+                <div class="form-group">
+                    <label for="username">اسم المستخدم</label>
+                    <div class="input-icon-wrapper">
+                        <i class="fas fa-user input-icon"></i>
+                        <input type="text" id="username" name="username" value="admin" required autocomplete="username">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="password">كلمة المرور</label>
+                    <div class="input-icon-wrapper">
+                        <i class="fas fa-lock input-icon"></i>
+                        <input type="password" id="password" name="password" value="admin" required autocomplete="current-password">
+                        <button type="button" class="toggle-password" onclick="togglePassword()">
+                            <i class="fas fa-eye" id="eye-icon"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="form-group remember-me">
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="remember" checked>
+                        <span class="checkmark"></span>
+                        تذكرني
+                    </label>
+                </div>
+                <button type="submit" class="btn btn-primary btn-block">
+                    <i class="fas fa-sign-in-alt"></i> تسجيل الدخول
+                </button>
+            </form>
+
+            <!-- PWA Install Button on Login -->
+            <div style="margin-top: 20px; text-align: center;">
+                <button class="btn btn-secondary" onclick="installPWA()" id="login-install-btn" style="display:none;">
+                    <i class="fas fa-download"></i> تثبيت التطبيق
+                </button>
+            </div>
+
+            <div class="login-footer">
+                <p>وزارة الفلاحة و التنمية الريفية و الصيد البحري</p>
+                <p class="version">الإصدار 2.0 PWA - 2026</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Application -->
+    <div id="main-app" class="main-app hidden">
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-header">
+                <div class="logo"><i class="fas fa-ship"></i></div>
+                <h2>منصة الصيد</h2>
+                <button class="sidebar-toggle" id="sidebar-toggle"><i class="fas fa-bars"></i></button>
+            </div>
+
+            <nav class="sidebar-nav">
+                <ul>
+                    <li class="active" data-tab="dashboard">
+                        <a href="#"><i class="fas fa-chart-line"></i><span>لوحة التحكم</span></a>
+                    </li>
+                    <li data-tab="data">
+                        <a href="#"><i class="fas fa-database"></i><span>إدارة البيانات</span></a>
+                    </li>
+                    <li data-tab="archive">
+                        <a href="#"><i class="fas fa-archive"></i><span>الأرشيف</span></a>
+                    </li>
+                    <li data-tab="charts">
+                        <a href="#"><i class="fas fa-chart-bar"></i><span>الرسوم البيانية</span></a>
+                    </li>
+                    <li data-tab="map">
+                        <a href="#"><i class="fas fa-map-marked-alt"></i><span>التموقع الجغرافي</span></a>
+                    </li>
+                    <li data-tab="reports">
+                        <a href="#"><i class="fas fa-file-alt"></i><span>التقارير</span></a>
+                    </li>
+                    <li data-tab="sync">
+                        <a href="#"><i class="fas fa-cloud-upload-alt"></i><span>المزامنة</span></a>
+                    </li>
+                    <li data-tab="users" class="admin-only">
+                        <a href="#"><i class="fas fa-users-cog"></i><span>إدارة المستخدمين</span></a>
+                    </li>
+                    <li data-tab="settings">
+                        <a href="#"><i class="fas fa-cog"></i><span>الإعدادات</span></a>
+                    </li>
+                </ul>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="user-info">
+                    <div class="user-avatar"><i class="fas fa-user-circle"></i></div>
+                    <div class="user-details">
+                        <span class="user-name" id="current-user-name">admin</span>
+                        <span class="user-role" id="current-user-role">مدير النظام</span>
+                    </div>
+                </div>
+                <!-- Connection Status -->
+                <div style="padding: 8px 12px; font-size: 12px; color: var(--text-muted); display: flex; align-items: center; gap: 6px;">
+                    <span id="connection-status-dot" style="width: 8px; height: 8px; border-radius: 50%; background: var(--success-color);"></span>
+                    <span id="connection-status-text">متصل</span>
+                </div>
+                <button class="btn btn-logout" onclick="logout()">
+                    <i class="fas fa-sign-out-alt"></i><span>خروج</span>
+                </button>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <header class="top-header">
+                <div class="header-title">
+                    <h1 id="page-title">لوحة التحكم</h1>
+                    <p id="page-subtitle">نظرة عامة على قطاع الصيد البحري</p>
+                </div>
+                <div class="header-actions">
+                    <div class="search-box">
+                        <i class="fas fa-search"></i>
+                        <input type="text" placeholder="بحث سريع..." id="global-search">
+                    </div>
+                    <button class="btn btn-icon" title="الإشعارات">
+                        <i class="fas fa-bell"></i><span class="badge">3</span>
+                    </button>
+                    <button class="btn btn-icon" title="المساعدة" onclick="showHelp()">
+                        <i class="fas fa-question-circle"></i>
+                    </button>
+                    <div class="date-display">
+                        <i class="fas fa-calendar-alt"></i>
+                        <span id="current-date"></span>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Dashboard -->
+            <div class="tab-content active" id="tab-dashboard">
+                <div class="stats-grid">
+                    <div class="stat-card primary">
+                        <div class="stat-icon"><i class="fas fa-city"></i></div>
+                        <div class="stat-info">
+                            <h3 id="stat-communes">34</h3>
+                            <p>عدد البلديات</p>
+                        </div>
+                        <div class="stat-trend up"><i class="fas fa-arrow-up"></i><span>100%</span></div>
+                    </div>
+                    <div class="stat-card success">
+                        <div class="stat-icon"><i class="fas fa-anchor"></i></div>
+                        <div class="stat-info">
+                            <h3 id="stat-ports">0</h3>
+                            <p>إجمالي الموانئ</p>
+                        </div>
+                        <div class="stat-trend"><span>ثابت</span></div>
+                    </div>
+                    <div class="stat-card warning">
+                        <div class="stat-icon"><i class="fas fa-fish"></i></div>
+                        <div class="stat-info">
+                            <h3 id="stat-farms">11</h3>
+                            <p>المزارع السمكية</p>
+                        </div>
+                        <div class="stat-trend up"><i class="fas fa-arrow-up"></i><span>+22%</span></div>
+                    </div>
+                    <div class="stat-card info">
+                        <div class="stat-icon"><i class="fas fa-weight-hanging"></i></div>
+                        <div class="stat-info">
+                            <h3 id="stat-production">3,950</h3>
+                            <p>إنتاج المزارع (طن)</p>
+                        </div>
+                        <div class="stat-trend up"><i class="fas fa-arrow-up"></i><span>+23%</span></div>
+                    </div>
+                </div>
+
+                <div class="dashboard-grid">
+                    <div class="card chart-card">
+                        <div class="card-header">
+                            <h3><i class="fas fa-chart-area"></i> إنتاج المزارع السمكية حسب البلدية</h3>
+                            <button class="btn btn-sm" onclick="refreshChart('production')"><i class="fas fa-sync-alt"></i></button>
+                        </div>
+                        <div class="card-body"><canvas id="production-chart"></canvas></div>
+                    </div>
+                    <div class="card chart-card">
+                        <div class="card-header">
+                            <h3><i class="fas fa-chart-pie"></i> توزيع المزارع السمكية</h3>
+                        </div>
+                        <div class="card-body"><canvas id="farms-chart"></canvas></div>
+                    </div>
+                </div>
+
+                <div class="dashboard-grid">
+                    <div class="card">
+                        <div class="card-header"><h3><i class="fas fa-trophy"></i> أعلى البلديات إنتاجاً</h3></div>
+                        <div class="card-body"><div class="top-communes" id="top-communes"></div></div>
+                    </div>
+                    <div class="card">
+                        <div class="card-header"><h3><i class="fas fa-clipboard-list"></i> آخر النشاطات</h3></div>
+                        <div class="card-body"><div class="activity-list" id="activity-list"></div></div>
+                    </div>
+                </div>
+
+                <!-- Quick Actions for Mobile -->
+                <div class="card" style="margin-top: 20px;">
+                    <div class="card-header"><h3><i class="fas fa-bolt"></i> إجراءات سريعة</h3></div>
+                    <div class="card-body">
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px;">
+                            <button class="btn btn-primary" onclick="switchTab('data'); openModal('add');">
+                                <i class="fas fa-plus"></i> إضافة سجل
+                            </button>
+                            <button class="btn btn-success" onclick="exportToExcel()">
+                                <i class="fas fa-file-excel"></i> تصدير Excel
+                            </button>
+                            <button class="btn btn-info" onclick="switchTab('sync')">
+                                <i class="fas fa-cloud"></i> مزامنة السحابة
+                            </button>
+                            <button class="btn btn-secondary" onclick="shareApp()">
+                                <i class="fas fa-share-alt"></i> مشاركة التطبيق
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Data Management -->
+            <div class="tab-content" id="tab-data">
+                <div class="toolbar">
+                    <div class="toolbar-left">
+                        <div class="search-filters">
+                            <div class="filter-group">
+                                <i class="fas fa-search"></i>
+                                <input type="text" id="search-commune" placeholder="بحث بالبلدية..." onkeyup="filterData()">
+                            </div>
+                            <div class="filter-group">
+                                <i class="fas fa-calendar"></i>
+                                <select id="filter-year" onchange="filterData()">
+                                    <option value="">كل السنوات</option>
+                                    <option value="2024">2024</option>
+                                    <option value="2025">2025</option>
+                                    <option value="2026" selected>2026</option>
+                                </select>
+                            </div>
+                            <div class="filter-group">
+                                <i class="fas fa-filter"></i>
+                                <select id="filter-type" onchange="filterData()">
+                                    <option value="">كل الأنواع</option>
+                                    <option value="farms">بلديات بمزارع</option>
+                                    <option value="ports">بلديات بموانئ</option>
+                                    <option value="schools">بلديات بمدارس</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="toolbar-right">
+                        <button class="btn btn-primary" onclick="openModal('add')"><i class="fas fa-plus"></i> إضافة سجل</button>
+                        <button class="btn btn-success" onclick="exportToExcel()"><i class="fas fa-file-excel"></i> تصدير Excel</button>
+                        <button class="btn btn-info" onclick="document.getElementById('file-upload').click()"><i class="fas fa-upload"></i> رفع ملف</button>
+                        <input type="file" id="file-upload" class="hidden" accept=".xlsx,.xls,.csv" onchange="handleFileUpload(event)">
+                    </div>
+                </div>
+
+                <div class="card data-card">
+                    <div class="table-responsive">
+                        <table class="data-table" id="data-table">
+                            <thead>
+                                <tr>
+                                    <th><input type="checkbox" id="select-all"></th>
+                                    <th>البلدية</th>
+                                    <th>السنة</th>
+                                    <th>ميناء ترفيه</th>
+                                    <th>ميناء صيد</th>
+                                    <th>ميناء مختلط</th>
+                                    <th>شالوتييه</th>
+                                    <th>ساردينييه</th>
+                                    <th>قوارب صغيرة</th>
+                                    <th>تونييه</th>
+                                    <th>تونة (طن)</th>
+                                    <th>سمك أبيض (طن)</th>
+                                    <th>سمك أزرق (طن)</th>
+                                    <th>مزارع</th>
+                                    <th>إنتاج مزارع (طن)</th>
+                                    <th>مدارس تكوين</th>
+                                    <th>الإجراءات</th>
+                                </tr>
+                            </thead>
+                            <tbody id="table-body"></tbody>
+                        </table>
+                    </div>
+                    <div class="table-footer">
+                        <div class="pagination-info">
+                            عرض <span id="showing-start">1</span> إلى <span id="showing-end">10</span> من <span id="total-records">0</span> سجل
+                        </div>
+                        <div class="pagination" id="pagination"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Archive -->
+            <div class="tab-content" id="tab-archive">
+                <div class="toolbar">
+                    <div class="toolbar-left">
+                        <div class="search-filters">
+                            <div class="filter-group">
+                                <i class="fas fa-calendar"></i>
+                                <select id="archive-year" onchange="loadArchive()">
+                                    <option value="2024">2024</option>
+                                    <option value="2025">2025</option>
+                                    <option value="2026" selected>2026</option>
+                                </select>
+                            </div>
+                            <div class="filter-group">
+                                <i class="fas fa-map-marker-alt"></i>
+                                <select id="archive-commune" onchange="loadArchive()">
+                                    <option value="">كل البلديات</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="toolbar-right">
+                        <button class="btn btn-success" onclick="exportArchive()"><i class="fas fa-download"></i> تصدير الأرشيف</button>
+                    </div>
+                </div>
+                <div class="archive-content" id="archive-content"></div>
+            </div>
+
+            <!-- Charts -->
+            <div class="tab-content" id="tab-charts">
+                <div class="charts-grid">
+                    <div class="card chart-large">
+                        <div class="card-header"><h3><i class="fas fa-chart-bar"></i> إنتاج المزارع السمكية - مقارنة سنوية</h3></div>
+                        <div class="card-body"><canvas id="yearly-production-chart"></canvas></div>
+                    </div>
+                    <div class="card chart-large">
+                        <div class="card-header"><h3><i class="fas fa-ship"></i> توزيع السفن حسب النوع</h3></div>
+                        <div class="card-body"><canvas id="ships-chart"></canvas></div>
+                    </div>
+                    <div class="card chart-large">
+                        <div class="card-header"><h3><i class="fas fa-fish"></i> إنتاج الأسماك حسب النوع</h3></div>
+                        <div class="card-body"><canvas id="fish-types-chart"></canvas></div>
+                    </div>
+                    <div class="card chart-large">
+                        <div class="card-header"><h3><i class="fas fa-graduation-cap"></i> المؤسسات التكوينية</h3></div>
+                        <div class="card-body"><canvas id="schools-chart"></canvas></div>
+                    </div>
+                </div>
+                <div class="card summary-card">
+                    <div class="card-header"><h3><i class="fas fa-table"></i> الحصيلة الإجمالية - مقارنة سنوية</h3></div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="summary-table" id="summary-table">
+                                <thead>
+                                    <tr>
+                                        <th>المؤشر</th>
+                                        <th>2024</th>
+                                        <th>2025</th>
+                                        <th>2026</th>
+                                        <th>التطور</th>
+                                        <th>النسبة المئوية</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="summary-body"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Map -->
+            <div class="tab-content" id="tab-map">
+                <div class="map-container">
+                    <div class="map-sidebar">
+                        <div class="map-filters">
+                            <h4><i class="fas fa-filter"></i> مرشحات الخريطة</h4>
+                            <label class="checkbox-label">
+                                <input type="checkbox" id="show-farms" checked onchange="updateMap()">
+                                <span class="checkmark"></span> المزارع السمكية
+                            </label>
+                            <label class="checkbox-label">
+                                <input type="checkbox" id="show-ports" checked onchange="updateMap()">
+                                <span class="checkmark"></span> الموانئ
+                            </label>
+                            <label class="checkbox-label">
+                                <input type="checkbox" id="show-schools" checked onchange="updateMap()">
+                                <span class="checkmark"></span> مدارس التكوين
+                            </label>
+                        </div>
+                        <div class="map-legend">
+                            <h4><i class="fas fa-info-circle"></i> دليل الرموز</h4>
+                            <div class="legend-item"><span class="legend-icon farm-icon"></span><span>مزرعة سمكية</span></div>
+                            <div class="legend-item"><span class="legend-icon port-icon"></span><span>ميناء</span></div>
+                            <div class="legend-item"><span class="legend-icon school-icon"></span><span>مدرسة تكوين</span></div>
+                        </div>
+                        <div class="map-stats">
+                            <h4><i class="fas fa-chart-pie"></i> إحصائيات المنطقة</h4>
+                            <div class="map-stat-item"><span>البلديات المعروضة</span><strong id="map-communes-count">0</strong></div>
+                            <div class="map-stat-item"><span>المزارع</span><strong id="map-farms-count">0</strong></div>
+                            <div class="map-stat-item"><span>الموانئ</span><strong id="map-ports-count">0</strong></div>
+                        </div>
+                    </div>
+                    <div id="map" class="map"></div>
+                </div>
+            </div>
+
+            <!-- Reports -->
+            <div class="tab-content" id="tab-reports">
+                <div class="reports-grid">
+                    <div class="card report-card" onclick="generateReport('annual')">
+                        <div class="report-icon"><i class="fas fa-file-pdf"></i></div>
+                        <h3>التقرير السنوي</h3>
+                        <p>تقرير شامل عن قطاع الصيد لسنة كاملة</p>
+                    </div>
+                    <div class="card report-card" onclick="generateReport('commune')">
+                        <div class="report-icon"><i class="fas fa-file-alt"></i></div>
+                        <h3>تقرير بلدي</h3>
+                        <p>تقرير مفصل لكل بلدية على حدة</p>
+                    </div>
+                    <div class="card report-card" onclick="generateReport('production')">
+                        <div class="report-icon"><i class="fas fa-chart-line"></i></div>
+                        <h3>تقرير الإنتاج</h3>
+                        <p>تحليل إنتاج المزارع والصيد</p>
+                    </div>
+                    <div class="card report-card" onclick="generateReport('infrastructure')">
+                        <div class="report-icon"><i class="fas fa-building"></i></div>
+                        <h3>تقرير البنية التحتية</h3>
+                        <p>الموانئ والسفن والمؤسسات</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sync Tab (NEW) -->
+            <div class="tab-content" id="tab-sync">
+                <div class="card" style="max-width: 800px; margin: 0 auto;">
+                    <div class="card-header">
+                        <h3><i class="fas fa-cloud-upload-alt"></i> المزامنة مع Google Drive</h3>
+                    </div>
+                    <div class="card-body">
+                        <div style="text-align: center; padding: 40px 20px;">
+                            <div style="width: 80px; height: 80px; background: linear-gradient(135deg, #4285f4, #34a853, #fbbc05, #ea4335); border-radius: 20px; display: flex; align-items: center; justify-content: center; margin: 0 auto 24px; font-size: 36px; color: white;">
+                                <i class="fab fa-google-drive"></i>
+                            </div>
+                            <h3 style="margin-bottom: 12px;">مزامنة البيانات مع Google Drive</h3>
+                            <p style="color: var(--text-secondary); margin-bottom: 32px; max-width: 500px; margin-left: auto; margin-right: auto;">
+                                احفظ نسخة احتياطية من بياناتك على Google Drive أو استعد بيانات سابقة. 
+                                يتطلب ذلك حساب Google.
+                            </p>
+
+                            <div style="display: flex; flex-direction: column; gap: 16px; max-width: 400px; margin: 0 auto;">
+                                <button class="btn btn-primary" onclick="backupToGoogleDrive()" style="padding: 14px 24px; font-size: 16px;">
+                                    <i class="fas fa-upload"></i> رفع نسخة احتياطية إلى Google Drive
+                                </button>
+                                <button class="btn btn-secondary" onclick="restoreFromGoogleDrive()" style="padding: 14px 24px; font-size: 16px;">
+                                    <i class="fas fa-download"></i> استعادة من Google Drive
+                                </button>
+                                <button class="btn btn-success" onclick="exportToExcel()" style="padding: 14px 24px; font-size: 16px;">
+                                    <i class="fas fa-file-excel"></i> تصدير ملف Excel يدوياً
+                                </button>
+                            </div>
+
+                            <div style="margin-top: 32px; padding: 20px; background: var(--bg-secondary); border-radius: 12px; text-align: right;">
+                                <h4 style="margin-bottom: 12px; font-size: 14px;"><i class="fas fa-info-circle" style="color: var(--info-color);"></i> كيفية الاستخدام:</h4>
+                                <ol style="font-size: 13px; color: var(--text-secondary); line-height: 2; padding-right: 20px;">
+                                    <li>اضغط "رفع نسخة احتياطية" لحفظ بياناتك على Google Drive</li>
+                                    <li>سيتم فتح نافذة Google Drive لاختيار المجلد</li>
+                                    <li>لاستعادة البيانات، اضغط "استعادة" واختر الملف</li>
+                                    <li>يمكنك أيضاً تصدير Excel ورفعه يدوياً على Drive</li>
+                                </ol>
+                            </div>
+
+                            <div id="sync-log" style="margin-top: 24px; text-align: right; font-size: 13px; color: var(--text-secondary);"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Users -->
+            <div class="tab-content" id="tab-users">
+                <div class="toolbar">
+                    <div class="toolbar-left">
+                        <div class="search-filters">
+                            <div class="filter-group">
+                                <i class="fas fa-search"></i>
+                                <input type="text" id="search-user" placeholder="بحث باسم المستخدم..." onkeyup="filterUsers()">
+                            </div>
+                            <div class="filter-group">
+                                <i class="fas fa-user-tag"></i>
+                                <select id="filter-role" onchange="filterUsers()">
+                                    <option value="">كل الأدوار</option>
+                                    <option value="admin">مدير</option>
+                                    <option value="editor">محرر</option>
+                                    <option value="viewer">مشاهد</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="toolbar-right">
+                        <button class="btn btn-primary" onclick="openUserModal()"><i class="fas fa-user-plus"></i> مستخدم جديد</button>
+                    </div>
+                </div>
+                <div class="card data-card">
+                    <div class="table-responsive">
+                        <table class="data-table" id="users-table">
+                            <thead>
+                                <tr>
+                                    <th>المعرف</th>
+                                    <th>الاسم الكامل</th>
+                                    <th>اسم المستخدم</th>
+                                    <th>الدور</th>
+                                    <th>الحالة</th>
+                                    <th>آخر دخول</th>
+                                    <th>تاريخ الإنشاء</th>
+                                    <th>الإجراءات</th>
+                                </tr>
+                            </thead>
+                            <tbody id="users-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Settings -->
+            <div class="tab-content" id="tab-settings">
+                <div class="settings-grid">
+                    <div class="card">
+                        <div class="card-header"><h3><i class="fas fa-palette"></i> إعدادات المظهر</h3></div>
+                        <div class="card-body">
+                            <div class="setting-item">
+                                <label>الوضع الليلي</label>
+                                <label class="switch">
+                                    <input type="checkbox" id="dark-mode" onchange="toggleDarkMode()">
+                                    <span class="slider"></span>
+                                </label>
+                            </div>
+                            <div class="setting-item">
+                                <label>حجم الخط</label>
+                                <select id="font-size" onchange="changeFontSize()">
+                                    <option value="small">صغير</option>
+                                    <option value="medium" selected>متوسط</option>
+                                    <option value="large">كبير</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card-header"><h3><i class="fas fa-bell"></i> إعدادات الإشعارات</h3></div>
+                        <div class="card-body">
+                            <div class="setting-item">
+                                <label>إشعارات البريد الإلكتروني</label>
+                                <label class="switch"><input type="checkbox" checked><span class="slider"></span></label>
+                            </div>
+                            <div class="setting-item">
+                                <label>إشعارات التعديلات</label>
+                                <label class="switch"><input type="checkbox" checked><span class="slider"></span></label>
+                            </div>
+                            <div class="setting-item">
+                                <label>إشعارات عند عدم الاتصال</label>
+                                <label class="switch"><input type="checkbox" id="offline-notify" checked><span class="slider"></span></label>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card-header"><h3><i class="fas fa-database"></i> إدارة البيانات</h3></div>
+                        <div class="card-body">
+                            <div class="setting-item">
+                                <label>نسخ احتياطي</label>
+                                <button class="btn btn-primary" onclick="backupData()"><i class="fas fa-download"></i> تصدير نسخة احتياطية</button>
+                            </div>
+                            <div class="setting-item">
+                                <label>استعادة</label>
+                                <button class="btn btn-secondary" onclick="document.getElementById('restore-file').click()"><i class="fas fa-upload"></i> استيراد نسخة</button>
+                                <input type="file" id="restore-file" class="hidden" accept=".json" onchange="restoreData(event)">
+                            </div>
+                            <div class="setting-item">
+                                <label>مزامنة Google Drive</label>
+                                <button class="btn btn-info" onclick="switchTab('sync')"><i class="fab fa-google-drive"></i> فتح المزامنة</button>
+                            </div>
+                            <div class="setting-item danger">
+                                <label>حذف جميع البيانات</label>
+                                <button class="btn btn-danger" onclick="clearAllData()"><i class="fas fa-trash-alt"></i> حذف الكل</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card-header"><h3><i class="fas fa-mobile-alt"></i> إعدادات التطبيق</h3></div>
+                        <div class="card-body">
+                            <div class="setting-item">
+                                <label>تثبيت التطبيق</label>
+                                <button class="btn btn-primary" onclick="installPWA()" id="settings-install-btn">
+                                    <i class="fas fa-download"></i> تثبيت على الشاشة الرئيسية
+                                </button>
+                            </div>
+                            <div class="setting-item">
+                                <label>تحديث التطبيق</label>
+                                <button class="btn btn-secondary" onclick="checkForAppUpdates()">
+                                    <i class="fas fa-sync-alt"></i> التحقق من التحديثات
+                                </button>
+                            </div>
+                            <div class="setting-item">
+                                <label>حالة الاتصال</label>
+                                <span id="settings-connection-status" style="font-size: 14px; color: var(--success-color);">
+                                    <i class="fas fa-wifi"></i> متصل
+                                </span>
+                            </div>
+                            <div class="setting-item">
+                                <label>نسخة التطبيق</label>
+                                <span style="font-size: 14px; color: var(--text-secondary);">2.0 PWA</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Modal: Record -->
+    <div class="modal-overlay hidden" id="record-modal">
+        <div class="modal modal-large">
+            <div class="modal-header">
+                <h3 id="modal-title">إضافة سجل جديد</h3>
+                <button class="btn btn-icon" onclick="closeModal()"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="modal-body">
+                <form id="record-form">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>البلدية <span class="required">*</span></label>
+                            <select id="form-commune" required></select>
+                        </div>
+                        <div class="form-group">
+                            <label>السنة <span class="required">*</span></label>
+                            <input type="number" id="form-year" value="2026" min="2000" max="2100" required>
+                        </div>
+                    </div>
+                    <h4 class="form-section-title"><i class="fas fa-anchor"></i> الموانئ</h4>
+                    <div class="form-row">
+                        <div class="form-group"><label>ميناء للترفيه</label><input type="number" id="form-p1" value="0" min="0"></div>
+                        <div class="form-group"><label>ميناء الصيد البحري</label><input type="number" id="form-p2" value="0" min="0"></div>
+                        <div class="form-group"><label>ميناء مختلط</label><input type="number" id="form-p3" value="0" min="0"></div>
+                    </div>
+                    <h4 class="form-section-title"><i class="fas fa-ship"></i> السفن والقوارب</h4>
+                    <div class="form-row">
+                        <div class="form-group"><label>عدد سفن صيد (شالوتييه)</label><input type="number" id="form-c1" value="0" min="0"></div>
+                        <div class="form-group"><label>عدد سفن صيد سمك السردين</label><input type="number" id="form-c2" value="0" min="0"></div>
+                        <div class="form-group"><label>عدد القوارب الصغيرة</label><input type="number" id="form-c3" value="0" min="0"></div>
+                        <div class="form-group"><label>عدد قوارب صيد التونة</label><input type="number" id="form-c4" value="0" min="0"></div>
+                    </div>
+                    <h4 class="form-section-title"><i class="fas fa-fish"></i> الإنتاج (بالطن)</h4>
+                    <div class="form-row">
+                        <div class="form-group"><label>كمية إنتاج أسماك التونة</label><input type="number" id="form-t1" value="0" min="0" step="0.1"></div>
+                        <div class="form-group"><label>كمية إنتاج سمك أبيض</label><input type="number" id="form-t2" value="0" min="0" step="0.1"></div>
+                        <div class="form-group"><label>كمية إنتاج سمك أزرق</label><input type="number" id="form-t3" value="0" min="0" step="0.1"></div>
+                    </div>
+                    <h4 class="form-section-title"><i class="fas fa-industry"></i> المزارع السمكية</h4>
+                    <div class="form-row">
+                        <div class="form-group"><label>عدد المزارع (أحواض)</label><input type="number" id="form-f1" value="0" min="0"></div>
+                        <div class="form-group"><label>كمية الإنتاج (طن)</label><input type="number" id="form-f2" value="0" min="0" step="0.1"></div>
+                    </div>
+                    <h4 class="form-section-title"><i class="fas fa-graduation-cap"></i> التكوين</h4>
+                    <div class="form-row">
+                        <div class="form-group"><label>عدد مدارس التكوين التقني</label><input type="number" id="form-s1" value="0" min="0"></div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeModal()"><i class="fas fa-times"></i> إلغاء</button>
+                <button class="btn btn-primary" onclick="saveRecord()"><i class="fas fa-save"></i> حفظ السجل</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: User -->
+    <div class="modal-overlay hidden" id="user-modal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 id="user-modal-title">مستخدم جديد</h3>
+                <button class="btn btn-icon" onclick="closeUserModal()"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="modal-body">
+                <form id="user-form">
+                    <div class="form-group"><label>الاسم الكامل <span class="required">*</span></label><input type="text" id="user-name" required></div>
+                    <div class="form-group"><label>اسم المستخدم <span class="required">*</span></label><input type="text" id="user-username" required></div>
+                    <div class="form-group"><label>البريد الإلكتروني</label><input type="email" id="user-email"></div>
+                    <div class="form-group"><label>كلمة المرور <span class="required">*</span></label><input type="password" id="user-password" required></div>
+                    <div class="form-group"><label>تأكيد كلمة المرور <span class="required">*</span></label><input type="password" id="user-password-confirm" required></div>
+                    <div class="form-group">
+                        <label>الدور <span class="required">*</span></label>
+                        <select id="user-role" required>
+                            <option value="admin">مدير النظام</option>
+                            <option value="editor">محرر بيانات</option>
+                            <option value="viewer">مشاهد فقط</option>
+                        </select>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeUserModal()">إلغاء</button>
+                <button class="btn btn-primary" onclick="saveUser()">حفظ</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div class="toast-container" id="toast-container"></div>
+
+    <!-- Loading -->
+    <div class="loading-overlay hidden" id="loading-overlay">
+        <div class="loading-spinner">
+            <i class="fas fa-spinner fa-spin"></i>
+            <p>جاري المعالجة...</p>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="js/database.js"></script>
+    <script src="js/app.js"></script>
+
+    <!-- PWA Registration Script -->
+    <script>
+        // Register Service Worker
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/sw.js')
+                    .then((registration) => {
+                        console.log('SW registered: ', registration.scope);
+
+                        // Check for updates periodically
+                        setInterval(() => {
+                            registration.update();
+                        }, 60 * 60 * 1000); // Every hour
+                    })
+                    .catch((error) => {
+                        console.log('SW registration failed: ', error);
+                    });
+            });
+        }
+
+        // PWA Install Prompt
+        let deferredPrompt;
+        const installBanner = document.getElementById('pwa-install-banner');
+        const loginInstallBtn = document.getElementById('login-install-btn');
+        const settingsInstallBtn = document.getElementById('settings-install-btn');
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+
+            // Show install banner after 3 seconds
+            setTimeout(() => {
+                if (!window.matchMedia('(display-mode: standalone)').matches) {
+                    installBanner.classList.add('show');
+                    if (loginInstallBtn) loginInstallBtn.style.display = 'inline-flex';
+                }
+            }, 3000);
+        });
+
+        function installPWA() {
+            if (deferredPrompt) {
+                deferredPrompt.prompt();
+                deferredPrompt.userChoice.then((choiceResult) => {
+                    if (choiceResult.outcome === 'accepted') {
+                        showToast('success', 'تم تثبيت التطبيق بنجاح!');
+                    }
+                    deferredPrompt = null;
+                    installBanner.classList.remove('show');
+                });
+            } else {
+                showToast('info', 'التطبيق مثبت بالفعل أو غير متوفر للتثبيت على هذا الجهاز');
+            }
+        }
+
+        function dismissInstallBanner() {
+            installBanner.classList.remove('show');
+            localStorage.setItem('installBannerDismissed', Date.now().toString());
+        }
+
+        // Hide banner if already dismissed in last 7 days
+        const dismissed = localStorage.getItem('installBannerDismissed');
+        if (dismissed && (Date.now() - parseInt(dismissed)) < 7 * 24 * 60 * 60 * 1000) {
+            installBanner.style.display = 'none';
+        }
+
+        // Online/Offline Detection
+        const offlineIndicator = document.getElementById('offline-indicator');
+        const connectionStatusDot = document.getElementById('connection-status-dot');
+        const connectionStatusText = document.getElementById('connection-status-text');
+        const settingsConnectionStatus = document.getElementById('settings-connection-status');
+
+        function updateConnectionStatus() {
+            const isOnline = navigator.onLine;
+
+            if (isOnline) {
+                offlineIndicator.classList.remove('show');
+                connectionStatusDot.style.background = 'var(--success-color)';
+                connectionStatusText.textContent = 'متصل';
+                if (settingsConnectionStatus) {
+                    settingsConnectionStatus.innerHTML = '<i class="fas fa-wifi"></i> متصل';
+                    settingsConnectionStatus.style.color = 'var(--success-color)';
+                }
+            } else {
+                offlineIndicator.classList.add('show');
+                connectionStatusDot.style.background = 'var(--warning-color)';
+                connectionStatusText.textContent = 'غير متصل';
+                if (settingsConnectionStatus) {
+                    settingsConnectionStatus.innerHTML = '<i class="fas fa-wifi-slash"></i> غير متصل';
+                    settingsConnectionStatus.style.color = 'var(--warning-color)';
+                }
+
+                if (document.getElementById('offline-notify')?.checked) {
+                    showToast('warning', 'أنت في وضع عدم الاتصال. البيانات ستحفظ محلياً.');
+                }
+            }
+        }
+
+        window.addEventListener('online', updateConnectionStatus);
+        window.addEventListener('offline', updateConnectionStatus);
+        updateConnectionStatus();
+
+        // Sync Status
+        function showSyncStatus(message, syncing = false) {
+            const syncStatus = document.getElementById('sync-status');
+            const syncText = document.getElementById('sync-text');
+            syncText.textContent = message;
+            syncStatus.classList.add('show');
+            if (syncing) syncStatus.classList.add('syncing');
+            else syncStatus.classList.remove('syncing');
+
+            if (!syncing) {
+                setTimeout(() => syncStatus.classList.remove('show'), 3000);
+            }
+        }
+
+        // Share App
+        async function shareApp() {
+            if (navigator.share) {
+                try {
+                    await navigator.share({
+                        title: 'منصة إدارة قطاع الصيد البحري',
+                        text: 'منصة إدارة قطاع الصيد البحري - ولاية عين تموشنت',
+                        url: window.location.href
+                    });
+                } catch (error) {
+                    console.log('Share cancelled');
+                }
+            } else {
+                // Fallback: copy link to clipboard
+                navigator.clipboard.writeText(window.location.href);
+                showToast('success', 'تم نسخ رابط التطبيق!');
+            }
+        }
+
+        // Check for app updates
+        async function checkForAppUpdates() {
+            showLoading(true);
+            try {
+                const registration = await navigator.serviceWorker.ready;
+                await registration.update();
+                showToast('success', 'تم التحقق من التحديثات');
+            } catch (error) {
+                showToast('error', 'تعذر التحقق من التحديثات');
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        // Google Drive Integration (Manual approach)
+        async function backupToGoogleDrive() {
+            showLoading(true);
+            try {
+                const data = await exportAllData();
+                const blob = new Blob([data], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+
+                // Create download link
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `fishing_backup_${new Date().toISOString().split('T')[0]}.json`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+
+                showToast('success', 'تم تحميل ملف النسخة الاحتياطية. ارفعه الآن على Google Drive.');
+
+                // Open Google Drive in new tab
+                setTimeout(() => {
+                    window.open('https://drive.google.com/drive/my-drive', '_blank');
+                }, 1000);
+
+            } catch (error) {
+                console.error('Backup error:', error);
+                showToast('error', 'خطأ في إنشاء النسخة الاحتياطية');
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        async function restoreFromGoogleDrive() {
+            showToast('info', 'افتح Google Drive وحمّل ملف النسخة الاحتياطية، ثم استخدم "استيراد نسخة" في الإعدادات');
+            setTimeout(() => {
+                window.open('https://drive.google.com/drive/my-drive', '_blank');
+            }, 1000);
+        }
+
+        // Help modal
+        function showHelp() {
+            const helpContent = `
+                <div style="max-width: 600px;">
+                    <h3 style="margin-bottom: 16px;"><i class="fas fa-question-circle"></i> دليل الاستخدام السريع</h3>
+                    <div style="line-height: 2; color: var(--text-secondary);">
+                        <p><strong>📱 تثبيت التطبيق:</strong> اضغط "تثبيت" لإضافة التطبيق إلى شاشتك الرئيسية</p>
+                        <p><strong>💾 العمل بدون إنترنت:</strong> يمكنك إضافة وتعديل البيانات حتى بدون اتصال</p>
+                        <p><strong>☁️ المزامنة:</strong> استخدم "المزامنة" لرفع البيانات على Google Drive</p>
+                        <p><strong>📤 التصدير:</strong> تصدير البيانات بصيغة Excel أو JSON</p>
+                        <p><strong>🗺️ الخريطة:</strong> عرض مواقع المزارع والموانئ على الخريطة</p>
+                    </div>
+                </div>
+            `;
+            showToast('info', 'جاري فتح دليل المساعدة...');
+        }
+
+        // Detect if running as installed PWA
+        if (window.matchMedia('(display-mode: standalone)').matches) {
+            console.log('Running as installed PWA');
+            document.body.classList.add('pwa-installed');
+        }
+    </script>
+</body>
+</html>
